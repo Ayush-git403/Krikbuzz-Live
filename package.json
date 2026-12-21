@@ -6,7 +6,8 @@
     "dev": "tsx watch --env-file=.env src/server.ts",
     "start": "tsx src/server.ts",
     "test": "tsx --test src/*.test.ts",
-    "build": "cd web && npm install --include=dev && npm run build"
+    "build": "cd web && npm install --include=dev && npm run build",
+    "test:contract": "node --test tests/contract.test.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
