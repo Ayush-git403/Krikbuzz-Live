@@ -5,8 +5,9 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { db, initDb } from './db.ts';
 import { attachHub, ballsSince } from './hub.ts';
-import { simulate, startSim, MATCH_ID } from './sim.ts';
-import { scorecard } from './score.ts';
+import { simulate, predict, startSim, MATCH_ID } from './sim.ts';
+import { leaderboard } from './predictions.ts';
+import { scorecard, BUCKETS } from './score.ts';
 
 const secret = process.env.JWT_SECRET;
 if (!secret) throw new Error('JWT_SECRET is required');
@@ -71,6 +72,23 @@ app.get('/api/matches/:id/balls', async (req, res) => {
 app.post('/api/matches/:id/simulate', requireRole('admin'), async (req, res) => {
   if (req.params.id !== MATCH_ID) return void res.status(404).json({ error: 'match not found' });
   res.json({ ball: await simulate() });
+});
+
+app.post('/api/matches/:id/predictions', requireRole(), async (req, res) => {
+  if (req.params.id !== MATCH_ID) return void res.status(404).json({ error: 'match not found' });
+  const { innings, over, bucket } = req.body ?? {};
+  if (![1, 2].includes(innings) || !Number.isInteger(over) || !BUCKETS.includes(bucket)) {
+    return void res.status(400).json({ error: 'innings, over and bucket are required' });
+  }
+  const result = await predict(res.locals.user.id, innings, over, bucket);
+  if (result === 'closed') return void res.status(409).json({ error: 'predictions are not open for that over' });
+  if (result === 'duplicate') return void res.status(409).json({ error: 'already predicted' });
+  res.status(201).json({ prediction: { innings, over, bucket } });
+});
+
+app.get('/api/matches/:id/leaderboard', async (req, res) => {
+  if (req.params.id !== MATCH_ID) return void res.status(404).json({ error: 'match not found' });
+  res.json({ leaderboard: await leaderboard(MATCH_ID) });
 });
 
 await initDb();

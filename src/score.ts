@@ -7,6 +7,15 @@ export type Ball = {
 
 export const isLegal = (b: Ball) => b.extra === null;
 
+export const BUCKETS = ['0-5', '6-10', '11+'] as const;
+export type Bucket = typeof BUCKETS[number];
+
+// 10 for the right bucket, 3 for a neighbouring one
+export function points(guess: Bucket, runs: number) {
+  const actual = runs <= 5 ? 0 : runs <= 10 ? 1 : 2;
+  return [10, 3, 0][Math.abs(BUCKETS.indexOf(guess) - actual)];
+}
+
 export function scorecard(balls: Ball[]) {
   return [1, 2].flatMap(innings => {
     const list = balls.filter(b => b.innings === innings);

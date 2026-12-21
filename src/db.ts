@@ -12,6 +12,10 @@ export async function initDb() {
       match_id text NOT NULL, seq int NOT NULL, game_no int NOT NULL, data jsonb NOT NULL,
       PRIMARY KEY (match_id, seq));
     CREATE INDEX IF NOT EXISTS balls_game ON balls (match_id, game_no);
+    CREATE TABLE IF NOT EXISTS predictions (
+      match_id text NOT NULL, game_no int NOT NULL, innings int NOT NULL, over int NOT NULL,
+      user_id int NOT NULL REFERENCES users(id) ON DELETE CASCADE, bucket text NOT NULL, points int,
+      PRIMARY KEY (match_id, game_no, innings, over, user_id));
   `);
   const { ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
   if (ADMIN_EMAIL && ADMIN_PASSWORD) {

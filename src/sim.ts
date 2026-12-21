@@ -1,6 +1,7 @@
 import { db } from './db.ts';
-import { broadcast } from './hub.ts';
-import { isLegal, type Ball } from './score.ts';
+import { broadcast, broadcastEvent } from './hub.ts';
+import { settleOver, leaderboard } from './predictions.ts';
+import { isLegal, type Ball, type Bucket } from './score.ts';
 
 export const MATCH_ID = 'demo';
 const TEAMS = [1, 2].map(t => Array.from({ length: 11 }, (_, i) => `${t === 1 ? 'Lions' : 'Hawks'} ${i + 1}`));
@@ -9,7 +10,7 @@ const OUTCOMES = [0,0,0,0,0,0,1,1,1,1,1,1,1,2,2,3,4,4,4,6,6,'W','W','wd','nb'] a
 let seq = 0, gameNo = 0;
 let s: ReturnType<typeof fresh>;
 const fresh = (innings = 1, target = Infinity) =>
-  ({ innings, target, runs: 0, wickets: 0, legal: 0, striker: 0, other: 1, next: 2 });
+  ({ innings, target, runs: 0, wickets: 0, legal: 0, striker: 0, other: 1, next: 2, over: 0, overRuns: 0 });
 
 async function step() {
   const batting = TEAMS[s.innings - 1], bowling = TEAMS[2 - s.innings];
@@ -26,12 +27,25 @@ async function step() {
     [MATCH_ID, ball.seq, gameNo, ball]);
   seq = ball.seq;
   broadcast(MATCH_ID, ball);
+  s.over = ball.over;
+  s.overRuns += ball.batRuns + ball.extraRuns;
 
   s.runs += ball.batRuns + ball.extraRuns;
   if (isLegal(ball)) s.legal++;
   if (ball.batRuns % 2) [s.striker, s.other] = [s.other, s.striker];
   if (ball.wicket) { s.wickets++; s.striker = s.next++; }
   if (isLegal(ball) && s.legal % 6 === 0) [s.striker, s.other] = [s.other, s.striker];
+
+  const overDone = isLegal(ball) && s.legal % 6 === 0;
+  const inningsDone = s.legal === 120 || s.wickets === 10 || s.runs >= s.target;
+  if (overDone || inningsDone) {
+    // a scoring failure must not stop the match
+    try {
+      await settleOver(MATCH_ID, gameNo, s.innings, ball.over, s.overRuns);
+      broadcastEvent(MATCH_ID, { type: 'leaderboard', leaderboard: await leaderboard(MATCH_ID) });
+    } catch (e) { console.error('scoring', e); }
+    s.overRuns = 0;
+  }
 
   if (s.legal === 120 || s.wickets === 10 || s.runs >= s.target) {
     if (s.innings === 1) s = fresh(2, s.runs + 1);
@@ -42,10 +56,24 @@ async function step() {
 
 // one ball at a time, even if an admin call arrives during a tick
 let chain: Promise<unknown> = Promise.resolve();
-export function simulate() {
-  const result = chain.then(step);
+function locked<T>(task: () => Promise<T>) {
+  const result = chain.then(task);
   chain = result.catch(() => {});
   return result;
+}
+export const simulate = () => locked(step);
+
+// shares the ball lock, so an over cannot start while a prediction is being saved
+export function predict(userId: number, innings: number, over: number, bucket: Bucket) {
+  return locked(async () => {
+    const next = innings === s.innings ? s.over + 1 : innings === 2 && s.innings === 1 ? 1 : null;
+    if (over !== next || over > 20) return 'closed' as const;
+    const { rowCount } = await db.query(
+      `INSERT INTO predictions (match_id,game_no,innings,over,user_id,bucket)
+       VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING`,
+      [MATCH_ID, gameNo, innings, over, userId, bucket]);
+    return rowCount ? 'saved' as const : 'duplicate' as const;
+  });
 }
 
 export async function startSim() {

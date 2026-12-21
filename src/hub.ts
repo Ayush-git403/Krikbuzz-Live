@@ -19,6 +19,13 @@ export function broadcast(matchId: string, ball: Ball) {
   }
 }
 
+export function broadcastEvent(matchId: string, event: object) {
+  const message = JSON.stringify(event);
+  for (const c of clients) {
+    if (c.matchId === matchId && c.ws.readyState === WebSocket.OPEN) c.ws.send(message);
+  }
+}
+
 export async function ballsSince(matchId: string, since: number): Promise<Ball[]> {
   const { rows } = await db.query(
     'SELECT data FROM balls WHERE match_id=$1 AND seq>$2 ORDER BY seq', [matchId, since]);
