@@ -11,6 +11,11 @@ export default function App() {
   return <Match />;
 }
 
+function BallBadge({ b }: { b: Ball }) {
+  const label = b.wicket ? 'W' : b.extra ?? String(b.batRuns);
+  return <span className={`badge b${label}`}>{label}</span>;
+}
+
 function useAction() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
@@ -59,9 +64,17 @@ function Match() {
     <>
       <div className="top">
       <header aria-live="polite">
-        <small>Lions vs Hawks · {status}</small>
+        <div className="row">
+          <small><span className={status === 'Live' ? 'dot on' : 'dot'} />Lions vs Hawks · {status}</small>
+          <button className="link" onClick={() => { localStorage.clear(); location.reload(); }}>Log out</button>
+        </div>
         {now ? <h1>{now.innings === 1 ? 'Lions' : 'Hawks'} {now.runs}/{now.wickets} <span>({now.overs})</span></h1> : <h1>Waiting for play…</h1>}
         {now && <small>Run rate {now.runRate}{card.length > 1 && ` · Target ${card[0].runs + 1}`}</small>}
+        <div className="over">
+          <small>This over</small>
+          {balls.filter(b => b.innings === balls.at(-1)?.innings && b.over === balls.at(-1)?.over)
+            .map(b => <BallBadge key={b.seq} b={b} />)}
+        </div>
       </header>
       <nav>{TABS.map(t => <button key={t} aria-current={t === tab ? 'page' : undefined} onClick={() => setTab(t)}>{t}</button>)}</nav>
       </div>
@@ -85,9 +98,10 @@ function Match() {
 function Feed({ balls }: { balls: Ball[] }) {
   if (!balls.length) return <p>Loading balls…</p>;
   return (
-    <ul>{[...balls].reverse().map(b => (
+    <ul className="feed">{[...balls].reverse().map(b => (
       <li key={b.seq}>
-        <b>{b.over - 1}.{b.ball} · {b.wicket ? 'W' : b.extra ?? b.batRuns}</b> {b.commentary}
+        <BallBadge b={b} />
+        <div><small>Over {b.over - 1}.{b.ball} · {b.batter}</small><p>{b.commentary}</p></div>
       </li>
     ))}</ul>
   );
