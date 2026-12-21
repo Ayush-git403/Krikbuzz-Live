@@ -4,8 +4,10 @@ import cors from 'cors';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { db, initDb } from './db.ts';
-import { attachHub, ballsSince } from './hub.ts';
+import { attachHub, ballsSince, broadcastEvent } from './hub.ts';
 import { simulate, predict, startSim, MATCH_ID } from './sim.ts';
+import { isAbusive } from './moderation.ts';
+import { rateLimiter } from './limit.ts';
 import { leaderboard } from './predictions.ts';
 import { scorecard, BUCKETS } from './score.ts';
 
@@ -89,6 +91,31 @@ app.post('/api/matches/:id/predictions', requireRole(), async (req, res) => {
 app.get('/api/matches/:id/leaderboard', async (req, res) => {
   if (req.params.id !== MATCH_ID) return void res.status(404).json({ error: 'match not found' });
   res.json({ leaderboard: await leaderboard(MATCH_ID) });
+});
+
+const chatAllowed = rateLimiter(5, 10_000);
+
+app.post('/api/matches/:id/chat', requireRole(), async (req, res) => {
+  if (req.params.id !== MATCH_ID) return void res.status(404).json({ error: 'match not found' });
+  const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+  if (!text || text.length > 300) return void res.status(400).json({ error: 'text must be 1 to 300 characters' });
+  const user = res.locals.user;
+  if (!chatAllowed(user.id)) return void res.status(429).json({ error: 'slow down: 5 messages per 10 seconds' });
+  if (await isAbusive(text)) return void res.status(422).json({ error: 'message blocked by moderation' });
+  const { rows } = await db.query(
+    'INSERT INTO chat (match_id,user_id,text) VALUES ($1,$2,$3) RETURNING id, created_at AS "createdAt"',
+    [MATCH_ID, user.id, text]);
+  const message = { ...rows[0], userId: user.id, name: user.name, text };
+  broadcastEvent(MATCH_ID, { type: 'chat', message });
+  res.status(201).json({ message });
+});
+
+app.get('/api/matches/:id/chat', async (req, res) => {
+  if (req.params.id !== MATCH_ID) return void res.status(404).json({ error: 'match not found' });
+  const { rows } = await db.query(
+    `SELECT c.id, c.text, c.created_at AS "createdAt", u.id AS "userId", u.name
+     FROM chat c JOIN users u ON u.id=c.user_id WHERE c.match_id=$1 ORDER BY c.id DESC LIMIT 50`, [MATCH_ID]);
+  res.json({ messages: rows.reverse() });
 });
 
 await initDb();

@@ -16,6 +16,10 @@ export async function initDb() {
       match_id text NOT NULL, game_no int NOT NULL, innings int NOT NULL, over int NOT NULL,
       user_id int NOT NULL REFERENCES users(id) ON DELETE CASCADE, bucket text NOT NULL, points int,
       PRIMARY KEY (match_id, game_no, innings, over, user_id));
+    CREATE TABLE IF NOT EXISTS chat (
+      id serial PRIMARY KEY, match_id text NOT NULL,
+      user_id int NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      text text NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
   `);
   const { ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
   if (ADMIN_EMAIL && ADMIN_PASSWORD) {
