@@ -62,7 +62,7 @@ app.get('/api/matches', async (_req, res) => {
   const { rows } = await db.query(
     `SELECT data FROM balls WHERE match_id=$1
      AND game_no=(SELECT MAX(game_no) FROM balls WHERE match_id=$1) ORDER BY seq`, [MATCH_ID]);
-  res.json({ matches: [{ id: MATCH_ID, name: 'Lions vs Hawks', score: scorecard(rows.map(r => r.data)) }] });
+  res.json({ matches: [{ id: MATCH_ID, name: 'Lions vs Hawks', since: (rows[0]?.data.seq ?? 1) - 1, score: scorecard(rows.map(r => r.data)) }] });
 });
 
 app.get('/api/matches/:id/balls', async (req, res) => {
@@ -131,6 +131,8 @@ app.post('/api/matches/:id/ask', requireRole(), async (req, res) => {
      AND game_no=(SELECT MAX(game_no) FROM balls WHERE match_id=$1) ORDER BY seq`, [MATCH_ID]);
   res.json({ answer: await ask(question, rows.map(r => r.data)) });
 });
+
+app.use(express.static('web/dist'));
 
 await initDb();
 const server = createServer(app);

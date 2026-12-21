@@ -1,0 +1,134 @@
+import { useState, type FormEvent } from 'react';
+import { scorecard, BUCKETS, isLegal, type Ball } from '../../src/score';
+import { api } from './api';
+import { useLive } from './useLive';
+
+const TABS = ['Feed', 'Predict', 'Chat', 'Ask', 'Ranks'] as const;
+
+export default function App() {
+  const [user, setUser] = useState(() => JSON.parse(localStorage.getItem('user') ?? 'null'));
+  if (!user) return <Auth onDone={setUser} />;
+  return <Match />;
+}
+
+function useAction() {
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  async function run(task: () => Promise<string | void>) {
+    setBusy(true); setNote('');
+    try { setNote((await task()) ?? ''); } catch (e) { setNote((e as Error).message); }
+    setBusy(false);
+  }
+  return { busy, note, run };
+}
+
+function Auth({ onDone }: { onDone: (u: object) => void }) {
+  const [signup, setSignup] = useState(false);
+  const { busy, note, run } = useAction();
+  function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const body = Object.fromEntries(new FormData(e.currentTarget));
+    run(async () => {
+      const { token, user } = await api(`/auth/${signup ? 'signup' : 'login'}`, body);
+      localStorage.setItem('token', token);
+      localStorage.setItem('user', JSON.stringify(user));
+      onDone(user);
+    });
+  }
+  return (
+    <main>
+      <h1>Krikbuzz Live</h1>
+      <form onSubmit={submit} className="stack">
+        {signup && <label>Name<input name="name" required /></label>}
+        <label>Email<input name="email" type="email" required /></label>
+        <label>Password<input name="password" type="password" minLength={6} required /></label>
+        <button disabled={busy}>{busy ? 'Please wait…' : signup ? 'Sign up' : 'Log in'}</button>
+        <p role="alert">{note}</p>
+      </form>
+      <button className="link" onClick={() => setSignup(!signup)}>{signup ? 'I have an account' : 'Create an account'}</button>
+    </main>
+  );
+}
+
+function Match() {
+  const { balls, chat, ranks, status } = useLive();
+  const [tab, setTab] = useState<typeof TABS[number]>('Feed');
+  const card = scorecard(balls);
+  const now = card.at(-1);
+  return (
+    <>
+      <header aria-live="polite">
+        <small>Lions vs Hawks · {status}</small>
+        {now ? <h1>{now.innings === 1 ? 'Lions' : 'Hawks'} {now.runs}/{now.wickets} <span>({now.overs})</span></h1> : <h1>Waiting for play…</h1>}
+        {now && <small>Run rate {now.runRate}{card.length > 1 && ` · Target ${card[0].runs + 1}`}</small>}
+      </header>
+      <nav>{TABS.map(t => <button key={t} aria-current={t === tab ? 'page' : undefined} onClick={() => setTab(t)}>{t}</button>)}</nav>
+      <main>
+        {tab === 'Feed' && <Feed balls={balls} />}
+        {tab === 'Predict' && <Predict balls={balls} />}
+        {tab === 'Chat' && <>
+          {!chat.length && <p>No messages yet. Say something!</p>}
+          <ul>{chat.map(m => <li key={m.id}><b>{m.name}</b> {m.text}</li>)}</ul>
+          <Send label="Message" path="chat" field="text" />
+        </>}
+        {tab === 'Ask' && <Send label="Ask the match" path="ask" field="question" />}
+        {tab === 'Ranks' && (ranks.length
+          ? <ol>{ranks.map(r => <li key={r.userId}>{r.rank}. {r.name} <b>{r.points}</b></li>)}</ol>
+          : <p>No points yet. Make a prediction.</p>)}
+      </main>
+    </>
+  );
+}
+
+function Feed({ balls }: { balls: Ball[] }) {
+  if (!balls.length) return <p>Loading balls…</p>;
+  return (
+    <ul>{[...balls].reverse().map(b => (
+      <li key={b.seq}>
+        <b>{b.over - 1}.{b.ball} · {b.wicket ? 'W' : b.extra ?? b.batRuns}</b> {b.commentary}
+      </li>
+    ))}</ul>
+  );
+}
+
+function Predict({ balls }: { balls: Ball[] }) {
+  const { busy, note, run } = useAction();
+  const last = balls.at(-1);
+  const inns = balls.filter(b => b.innings === last?.innings);
+  const ended = last?.innings === 1 &&
+    (inns.filter(isLegal).length === 120 || inns.filter(b => b.wicket).length === 10);
+  const innings = ended ? 2 : last?.innings ?? 1;
+  const over = ended ? 1 : (last?.over ?? 0) + 1;
+  if (over > 20) return <p>No more overs to predict in this innings.</p>;
+  return (
+    <div className="stack">
+      <h2>Runs in over {over}?</h2>
+      {BUCKETS.map(bucket => (
+        <button key={bucket} disabled={busy} onClick={() => run(async () => {
+          await api('/matches/demo/predictions', { innings, over, bucket });
+          return `Saved ${bucket} for over ${over}`;
+        })}>{bucket}</button>
+      ))}
+      <p role="status">{note}</p>
+    </div>
+  );
+}
+
+function Send({ label, path, field }: { label: string; path: 'chat' | 'ask'; field: string }) {
+  const { busy, note, run } = useAction();
+  const [text, setText] = useState('');
+  return (
+    <form className="stack" onSubmit={e => {
+      e.preventDefault();
+      run(async () => {
+        const data = await api(`/matches/demo/${path}`, { [field]: text });
+        setText('');
+        return data.answer;
+      });
+    }}>
+      <label>{label}<input value={text} onChange={e => setText(e.target.value)} maxLength={200} required /></label>
+      <button disabled={busy}>{busy ? 'Sending…' : 'Send'}</button>
+      <p role="status">{note}</p>
+    </form>
+  );
+}
