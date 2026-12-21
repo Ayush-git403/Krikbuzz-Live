@@ -15,7 +15,7 @@ const pool: Record<string, string[]> = {
 };
 
 // reject details the ball data does not contain
-const CLAIMS = /\b(cover|midwicket|mid-on|mid-off|square|fine leg|third man|long[- ](on|off)|point|gully|slip|stumps|bowled|caught|lbw|run out|yorker|bouncer)\b/i;
+const CLAIMS = /\b(cover|midwicket|mid-on|mid-off|square|fine leg|third man|long[- ](on|off)|point|gully|slip|stumps|bowled|caught|lbw|run out|yorker|bouncer|wicket-?keeper|keeper|gutter|bat|edge|pad|skims?|foot)\b/i;
 const BOUNDARY = /\b(boundary|rope|fence|stands|four|six|maximum)\b/i;
 
 export async function refreshCommentary() {
@@ -23,7 +23,7 @@ export async function refreshCommentary() {
     const text = await llm(
       `You write lively cricket commentary. Return only a JSON object with keys "0","1","2","3","4","6","W","wd","nb"
 (runs off the bat, W = wicket, wd = wide, nb = no ball). Each value is an array of 6 short one-line comments
-using the placeholders {batter} and {bowler}. No digits, scores, statistics, or details about shot direction or dismissal type.`,
+using the placeholders {batter} and {bowler}. State only the result and the player names, with excitement. Never describe the delivery, shot, bat contact, fielders or ball path. No digits, scores or statistics.`,
       'Write the lines.', 20_000, 4000);
     const lines = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
     for (const key of Object.keys(pool)) {
