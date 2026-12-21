@@ -57,12 +57,14 @@ function Match() {
   const now = card.at(-1);
   return (
     <>
+      <div className="top">
       <header aria-live="polite">
         <small>Lions vs Hawks · {status}</small>
         {now ? <h1>{now.innings === 1 ? 'Lions' : 'Hawks'} {now.runs}/{now.wickets} <span>({now.overs})</span></h1> : <h1>Waiting for play…</h1>}
         {now && <small>Run rate {now.runRate}{card.length > 1 && ` · Target ${card[0].runs + 1}`}</small>}
       </header>
       <nav>{TABS.map(t => <button key={t} aria-current={t === tab ? 'page' : undefined} onClick={() => setTab(t)}>{t}</button>)}</nav>
+      </div>
       <main>
         {tab === 'Feed' && <Feed balls={balls} />}
         {tab === 'Predict' && <Predict balls={balls} />}
