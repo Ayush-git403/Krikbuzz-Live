@@ -1,4 +1,5 @@
 import { db } from './db.ts';
+import { comment, refreshCommentary } from './commentary.ts';
 import { broadcast, broadcastEvent } from './hub.ts';
 import { settleOver, leaderboard } from './predictions.ts';
 import { isLegal, type Ball, type Bucket } from './score.ts';
@@ -22,6 +23,7 @@ async function step() {
     batter: batting[s.striker], bowler: bowling[10 - (Math.floor(s.legal / 6) % 5)],
     batRuns: typeof o === 'number' ? o : 0, extraRuns: extra ? 1 : 0, extra, wicket: o === 'W',
   };
+  ball.commentary = comment(ball);
   // save first: nothing is broadcast that could not be replayed
   await db.query('INSERT INTO balls (match_id,seq,game_no,data) VALUES ($1,$2,$3,$4)',
     [MATCH_ID, ball.seq, gameNo, ball]);
@@ -80,6 +82,8 @@ export async function startSim() {
   const { rows } = await db.query(
     'SELECT COALESCE(MAX(seq),0) seq, COALESCE(MAX(game_no),0) game FROM balls WHERE match_id=$1', [MATCH_ID]);
   seq = rows[0].seq; gameNo = rows[0].game + 1; s = fresh();
+  void refreshCommentary();
+  setInterval(refreshCommentary, 3_600_000);
   const loop = async () => {
     await simulate().catch(e => console.error('sim', e));
     setTimeout(loop, 2500);

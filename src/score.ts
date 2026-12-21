@@ -3,6 +3,7 @@ export type Ball = {
   over: number; ball: number; // over is 1-based; ball = legal balls so far in the over
   batter: string; bowler: string; batRuns: number; extraRuns: number;
   extra: 'wd' | 'nb' | null; wicket: boolean;
+  commentary?: string;
 };
 
 export const isLegal = (b: Ball) => b.extra === null;

@@ -1,4 +1,4 @@
-export async function llm(system: string, user: string, timeoutMs = 4000): Promise<string> {
+export async function llm(system: string, user: string, timeoutMs = 4000, maxTokens = 400): Promise<string> {
   const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
     signal: AbortSignal.timeout(timeoutMs),
@@ -6,7 +6,7 @@ export async function llm(system: string, user: string, timeoutMs = 4000): Promi
     body: JSON.stringify({
       model: process.env.GROQ_MODEL ?? 'openai/gpt-oss-20b',
       messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
-      reasoning_effort: 'low', max_completion_tokens: 400, temperature: 0,
+      reasoning_effort: 'low', max_completion_tokens: maxTokens, temperature: 0,
     }),
   });
   if (!res.ok) throw new Error(`LLM ${res.status}: ${await res.text()}`);

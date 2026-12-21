@@ -6,6 +6,7 @@ import jwt from 'jsonwebtoken';
 import { db, initDb } from './db.ts';
 import { attachHub, ballsSince, broadcastEvent } from './hub.ts';
 import { simulate, predict, startSim, MATCH_ID } from './sim.ts';
+import { ask } from './ask.ts';
 import { isAbusive } from './moderation.ts';
 import { rateLimiter } from './limit.ts';
 import { leaderboard } from './predictions.ts';
@@ -116,6 +117,19 @@ app.get('/api/matches/:id/chat', async (req, res) => {
     `SELECT c.id, c.text, c.created_at AS "createdAt", u.id AS "userId", u.name
      FROM chat c JOIN users u ON u.id=c.user_id WHERE c.match_id=$1 ORDER BY c.id DESC LIMIT 50`, [MATCH_ID]);
   res.json({ messages: rows.reverse() });
+});
+
+const askAllowed = rateLimiter(10, 60_000);
+
+app.post('/api/matches/:id/ask', requireRole(), async (req, res) => {
+  if (req.params.id !== MATCH_ID) return void res.status(404).json({ error: 'match not found' });
+  const question = typeof req.body?.question === 'string' ? req.body.question.trim() : '';
+  if (!question || question.length > 200) return void res.status(400).json({ error: 'question must be 1 to 200 characters' });
+  if (!askAllowed(res.locals.user.id)) return void res.status(429).json({ error: 'too many questions, wait a minute' });
+  const { rows } = await db.query(
+    `SELECT data FROM balls WHERE match_id=$1
+     AND game_no=(SELECT MAX(game_no) FROM balls WHERE match_id=$1) ORDER BY seq`, [MATCH_ID]);
+  res.json({ answer: await ask(question, rows.map(r => r.data)) });
 });
 
 await initDb();
