@@ -14,6 +14,10 @@ const pool: Record<string, string[]> = {
   nb: ['No ball from {bowler}.'],
 };
 
+// reject details the ball data does not contain
+const CLAIMS = /\b(cover|midwicket|mid-on|mid-off|square|fine leg|third man|long[- ](on|off)|point|gully|slip|stumps|bowled|caught|lbw|run out|yorker|bouncer)\b/i;
+const BOUNDARY = /\b(boundary|rope|fence|stands|four|six|maximum)\b/i;
+
 export async function refreshCommentary() {
   try {
     const text = await llm(
@@ -24,7 +28,7 @@ using the placeholders {batter} and {bowler}. No digits, scores, statistics, or 
     const lines = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
     for (const key of Object.keys(pool)) {
       const good = (Array.isArray(lines[key]) ? lines[key] : []).filter(
-        (l: unknown) => typeof l === 'string' && /\{(batter|bowler)\}/.test(l) && !/\d/.test(l));
+        (l: unknown) => typeof l === 'string' && /\{(batter|bowler)\}/.test(l) && !/\d/.test(l) && !CLAIMS.test(l) && (key === '4' || key === '6' || !BOUNDARY.test(l)));
       if (good.length) pool[key] = good;
     }
   } catch (e) {
