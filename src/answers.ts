@@ -1,4 +1,5 @@
 import { scorecard, type Ball } from './score.ts';
+import { facts } from './summaryFacts.ts';
 
 export type Query = { intent: string; player?: string | null; innings?: number | null };
 export const REFUSAL = "I can't answer that from this match's data.";
@@ -40,6 +41,12 @@ export function answer({ intent, player, innings }: Query, all: Ball[]) {
     case 'last_wicket': {
       const w = [...balls].reverse().find(b => b.wicket);
       return w ? `${w.batter} was out to ${w.bowler} in over ${w.over}.` : 'No wickets yet.';
+    }
+    case 'summary': {
+      const f = facts(all, card.innings);
+      const scorer = f.topScorer ? ` Top scorer: ${f.topScorer[0]} with ${f.topScorer[1]}.` : '';
+      const bowler = f.topBowler ? ` Most wickets: ${f.topBowler[0]} with ${f.topBowler[1]}.` : '';
+      return `${f.team} are ${f.runs}/${f.wickets} after ${f.overs} overs (run rate ${f.runRate}).${scorer} ${f.fours} fours and ${f.sixes} sixes.${bowler}`;
     }
     case 'target': {
       const [first, second] = scorecard(all);
