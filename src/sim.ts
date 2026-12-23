@@ -78,14 +78,22 @@ export function predict(userId: number, innings: number, over: number, bucket: B
   });
 }
 
-export async function startSim() {
+// re-read the database and start a fresh game, e.g. at boot or after another process wrote balls
+async function resync() {
   const { rows } = await db.query(
     'SELECT COALESCE(MAX(seq),0) seq, COALESCE(MAX(game_no),0) game FROM balls WHERE match_id=$1', [MATCH_ID]);
   seq = rows[0].seq; gameNo = rows[0].game + 1; s = fresh();
+}
+
+export async function startSim() {
+  await resync();
   void refreshCommentary();
   setInterval(refreshCommentary, 3_600_000);
   const loop = async () => {
-    await simulate().catch(e => console.error('sim', e));
+    await simulate().catch(async e => {
+      console.error('sim', e);
+      await locked(resync).catch(() => {});
+    });
     setTimeout(loop, 2500);
   };
   await loop();
