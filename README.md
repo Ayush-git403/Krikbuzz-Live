@@ -1,6 +1,6 @@
 # Krikbuzz Live
 
-Real-time cricket match centre with AI. Live: https://krikbuzz-live-q3ei.onrender.com
+Real-time cricket match centre with AI. Live: https://krikbuzz-live-production-ebc3d2fc.up.railway.app
 
 ```mermaid
 flowchart LR

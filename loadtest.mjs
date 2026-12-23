@@ -1,6 +1,6 @@
 import WebSocket from 'ws';
-const base = 'wss://krikbuzz-live-q3ei.onrender.com/ws?matchId=demo';
-const http = 'https://krikbuzz-live-q3ei.onrender.com/api/matches';
+const base = 'wss://krikbuzz-live-production-ebc3d2fc.up.railway.app/ws?matchId=demo';
+const http = 'https://krikbuzz-live-production-ebc3d2fc.up.railway.app/api/matches';
 const since = (await (await fetch(http)).json()).matches[0].since;
 const seen = new Map(), got = [];
 const clients = Array.from({ length: 50 }, (_, i) => {
