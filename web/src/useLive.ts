@@ -6,7 +6,13 @@ export type Message = { id: number; name: string; text: string };
 export type Rank = { userId: number; name: string; points: number; rank: number };
 
 export function useLive() {
-  const [balls, setBalls] = useState<Ball[]>([]);
+  const [balls, setBalls] = useState<Ball[]>(() => {
+    try { return JSON.parse(localStorage.getItem('balls') ?? '[]'); } catch { return []; }
+  });
+  // keep the current game on the device so the scorecard still shows offline
+  useEffect(() => {
+    try { localStorage.setItem('balls', JSON.stringify(balls)); } catch { /* storage full or blocked */ }
+  }, [balls]);
   const [chat, setChat] = useState<Message[]>([]);
   const [ranks, setRanks] = useState<Rank[]>([]);
   const [status, setStatus] = useState('Connecting…');
@@ -32,7 +38,7 @@ export function useLive() {
           const m = JSON.parse(e.data);
           if (m.type === 'ball') {
             last = m.seq;
-            setBalls(old => [...old.filter(b => b.gameNo === m.gameNo), m]);
+            setBalls(old => [...old.filter(b => b.gameNo === m.gameNo && b.seq !== m.seq), m]);
           } else if (m.type === 'chat') addChat([m.message]);
           else if (m.type === 'leaderboard') setRanks(m.leaderboard);
         };
@@ -41,7 +47,7 @@ export function useLive() {
     }
     function retry() {
       if (stopped) return;
-      setStatus('Reconnecting…');
+      setStatus('Reconnecting, showing the last saved score');
       timer = window.setTimeout(connect, 1500);
     }
     connect();
