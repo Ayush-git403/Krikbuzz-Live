@@ -134,6 +134,14 @@ app.post('/api/matches/:id/ask', requireRole(), async (req, res) => {
 
 app.use(express.static('web/dist'));
 
+app.get('/api/matches/:id/summary', async (req, res) => {
+  if (req.params.id !== MATCH_ID) return void res.status(404).json({ error: 'match not found' });
+  const { rows } = await db.query(
+    `SELECT data FROM summaries WHERE match_id=$1
+     AND game_no=(SELECT MAX(game_no) FROM summaries WHERE match_id=$1) ORDER BY innings`, [MATCH_ID]);
+  res.json({ summaries: rows.map(r => r.data) });
+});
+
 await initDb();
 const server = createServer(app);
 attachHub(server);

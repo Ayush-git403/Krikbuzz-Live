@@ -3,6 +3,7 @@ import type { Ball } from '../../src/score';
 import { api } from './api';
 
 export type Message = { id: number; name: string; text: string };
+export type Summary = { gameNo: number; innings: number; summary: string; highlights: string[] };
 export type Rank = { userId: number; name: string; points: number; rank: number };
 
 export function useLive() {
@@ -15,6 +16,7 @@ export function useLive() {
   }, [balls]);
   const [chat, setChat] = useState<Message[]>([]);
   const [ranks, setRanks] = useState<Rank[]>([]);
+  const [summaries, setSummaries] = useState<Summary[]>([]);
   const [status, setStatus] = useState('Connecting…');
 
   useEffect(() => {
@@ -32,6 +34,7 @@ export function useLive() {
         ws.onopen = () => {
           setStatus('Live');
           api('/matches/demo/chat').then(d => addChat(d.messages)).catch(() => {});
+          api('/matches/demo/summary').then(d => setSummaries(d.summaries)).catch(() => {});
           api('/matches/demo/leaderboard').then(d => setRanks(d.leaderboard)).catch(() => {});
         };
         ws.onmessage = e => {
@@ -40,6 +43,7 @@ export function useLive() {
             last = m.seq;
             setBalls(old => [...old.filter(b => b.gameNo === m.gameNo && b.seq !== m.seq), m]);
           } else if (m.type === 'chat') addChat([m.message]);
+          else if (m.type === 'summary') setSummaries(old => [...old.filter(s => s.gameNo !== m.summary.gameNo || s.innings !== m.summary.innings), m.summary]);
           else if (m.type === 'leaderboard') setRanks(m.leaderboard);
         };
         ws.onclose = retry;
@@ -54,5 +58,5 @@ export function useLive() {
     return () => { stopped = true; clearTimeout(timer); ws?.close(); };
   }, []);
 
-  return { balls, chat, ranks, status };
+  return { balls, chat, ranks, summaries, status };
 }

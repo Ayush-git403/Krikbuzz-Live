@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { scorecard, BUCKETS, isLegal, type Ball } from '../../src/score';
 import { api } from './api';
-import { useLive } from './useLive';
+import { useLive, type Summary } from './useLive';
 
 const TABS = ['Feed', 'Predict', 'Chat', 'Ask', 'Ranks'] as const;
 
@@ -56,7 +56,7 @@ function Auth({ onDone }: { onDone: (u: object) => void }) {
 }
 
 function Match() {
-  const { balls, chat, ranks, status } = useLive();
+  const { balls, chat, ranks, summaries, status } = useLive();
   const [tab, setTab] = useState<typeof TABS[number]>('Feed');
   const card = scorecard(balls);
   const now = card.at(-1);
@@ -79,7 +79,7 @@ function Match() {
       <nav>{TABS.map(t => <button key={t} aria-current={t === tab ? 'page' : undefined} onClick={() => setTab(t)}>{t}</button>)}</nav>
       </div>
       <main>
-        {tab === 'Feed' && <Feed balls={balls} />}
+        {tab === 'Feed' && <Feed balls={balls} summaries={summaries.filter(s => s.gameNo === balls.at(-1)?.gameNo)} />}
         {tab === 'Predict' && <Predict balls={balls} />}
         {tab === 'Chat' && <>
           {!chat.length && <p>No messages yet. Say something!</p>}
@@ -95,16 +95,23 @@ function Match() {
   );
 }
 
-function Feed({ balls }: { balls: Ball[] }) {
+function Feed({ balls, summaries }: { balls: Ball[]; summaries: Summary[] }) {
   if (!balls.length) return <p>Loading balls…</p>;
-  return (
+  return (<>
+    {summaries.map(s => (
+      <section className="summary" key={s.innings}>
+        <h2>Innings {s.innings} summary</h2>
+        <p>{s.summary}</p>
+        <ul>{s.highlights.map(h => <li key={h}>{h}</li>)}</ul>
+      </section>
+    ))}
     <ul className="feed">{[...balls].reverse().map(b => (
       <li key={b.seq}>
         <BallBadge b={b} />
         <div><small>Over {b.over - 1}.{b.ball} · {b.batter}</small><p>{b.commentary}</p></div>
       </li>
     ))}</ul>
-  );
+  </>);
 }
 
 function Predict({ balls }: { balls: Ball[] }) {

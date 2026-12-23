@@ -1,7 +1,7 @@
 :root { color-scheme: light dark; font-family: system-ui, sans-serif; --green: #0b6b43;
   --card: light-dark(#fff, #1c1f1e); --line: light-dark(#e3e6e4, #2e3331); }
 body { margin: 0 auto; max-width: 480px; background: light-dark(#f2f4f3, #111312); }
-.top { position: sticky; z-index: 10; top: 0; background: var(--card); box-shadow: 0 2px 8px #0003; }
+.top { position: sticky; top: 0; background: var(--card); box-shadow: 0 2px 8px #0003; }
 header { background: linear-gradient(135deg, #0b6b43, #08422c); color: #fff; padding: 12px 16px; }
 header h1 { margin: 4px 0; font-size: 2.2rem; } header h1 span { font-weight: 400; font-size: 1rem; opacity: .8; }
 .row { display: flex; justify-content: space-between; align-items: center; }
@@ -24,3 +24,6 @@ input, button { font: inherit; padding: 10px; min-height: 44px; border-radius: 8
 button { background: var(--green); color: #fff; cursor: pointer; } button:disabled { opacity: .6; }
 .link { background: none; border: 0; color: inherit; text-decoration: underline; min-height: 32px; padding: 4px; }
 :focus-visible { outline: 3px solid #fbbf24; outline-offset: 2px; }
+
+.summary { background: var(--card); border: 1px solid var(--green); border-radius: 10px; padding: 12px; margin-bottom: 16px; }
+.summary h2 { margin: 0 0 6px; font-size: 1.1rem; } .summary ul { margin: 8px 0 0; } .summary li { border: 0; padding: 4px 0; margin: 0; background: none; }

@@ -1,6 +1,7 @@
 import { db } from './db.ts';
 import { comment, refreshCommentary } from './commentary.ts';
 import { broadcast, broadcastEvent } from './hub.ts';
+import { summarise } from './summary.ts';
 import { settleOver, leaderboard } from './predictions.ts';
 import { isLegal, type Ball, type Bucket } from './score.ts';
 
@@ -48,6 +49,7 @@ async function step() {
     } catch (e) { console.error('scoring', e); }
     s.overRuns = 0;
   }
+  if (inningsDone) void summarise(MATCH_ID, gameNo, s.innings);
 
   if (s.legal === 120 || s.wickets === 10 || s.runs >= s.target) {
     if (s.innings === 1) s = fresh(2, s.runs + 1);
