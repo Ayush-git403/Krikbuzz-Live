@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { scorecard, BUCKETS, isLegal, type Ball } from '../../src/score';
 import { api } from './api';
-import { useLive, type Summary } from './useLive';
+import { useLive, type Summary, type Result } from './useLive';
+import Fireworks from './Fireworks';
+import './celebrate.css';
 
 const TABS = ['Feed', 'Predict', 'Chat', 'Ask', 'Ranks'] as const;
 
@@ -9,6 +11,23 @@ export default function App() {
   const [user, setUser] = useState(() => JSON.parse(localStorage.getItem('user') ?? 'null'));
   if (!user) return <Auth onDone={setUser} />;
   return <Match />;
+}
+
+function Celebration({ result, onClose }: { result: Result; onClose: () => void }) {
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const tie = result.winner === 'Tie';
+  return (
+    <div className="celebrate" role="alertdialog" aria-label="Match result" onClick={onClose}>
+      {!calm && <Fireworks />}
+      <div className="result">
+        <div className="trophy" aria-hidden="true">{tie ? '🤝' : '🏆'}</div>
+        <h2>{tie ? 'Match tied' : `${result.winner} win!`}</h2>
+        <p>{result.margin}</p>
+        <p>Lions {result.lions} · Hawks {result.hawks}</p>
+        <button autoFocus onClick={onClose}>Continue</button>
+      </div>
+    </div>
+  );
 }
 
 function BallBadge({ b }: { b: Ball }) {
@@ -56,12 +75,13 @@ function Auth({ onDone }: { onDone: (u: object) => void }) {
 }
 
 function Match() {
-  const { balls, chat, ranks, summaries, status } = useLive();
+  const { balls, chat, ranks, summaries, status, result, dismiss } = useLive();
   const [tab, setTab] = useState<typeof TABS[number]>('Feed');
   const card = scorecard(balls);
   const now = card.at(-1);
   return (
     <>
+      {result && <Celebration result={result} onClose={dismiss} />}
       <div className="top">
       <header aria-live="polite">
         <div className="row">

@@ -10,6 +10,15 @@ const TEAMS = [1, 2].map(t => Array.from({ length: 11 }, (_, i) => `${t === 1 ? 
 const OUTCOMES = [0,0,0,0,0,0,1,1,1,1,1,1,1,2,2,3,4,4,4,6,6,'W','W','wd','nb'] as const;
 
 let seq = 0, gameNo = 0;
+let first = { runs: 0, wickets: 0 };
+
+const wk = (n: number) => `${n} wicket${n === 1 ? '' : 's'}`;
+function outcome(s: { runs: number; wickets: number; target: number }) {
+  const lions = `${first.runs}/${first.wickets}`, hawks = `${s.runs}/${s.wickets}`;
+  if (s.runs >= s.target) return { winner: 'Hawks', margin: `Hawks won by ${wk(10 - s.wickets)}`, lions, hawks };
+  if (s.runs === first.runs) return { winner: 'Tie', margin: 'The match is tied', lions, hawks };
+  return { winner: 'Lions', margin: `Lions won by ${first.runs - s.runs} runs`, lions, hawks };
+}
 let s: ReturnType<typeof fresh>;
 const fresh = (innings = 1, target = Infinity) =>
   ({ innings, target, runs: 0, wickets: 0, legal: 0, striker: 0, other: 1, next: 2, over: 0, overRuns: 0 });
@@ -52,8 +61,11 @@ async function step() {
   if (inningsDone) void summarise(MATCH_ID, gameNo, s.innings);
 
   if (s.legal === 120 || s.wickets === 10 || s.runs >= s.target) {
-    if (s.innings === 1) s = fresh(2, s.runs + 1);
-    else { gameNo++; s = fresh(); }
+    if (s.innings === 1) { first = { runs: s.runs, wickets: s.wickets }; s = fresh(2, s.runs + 1); }
+    else {
+      broadcastEvent(MATCH_ID, { type: 'result', gameNo, ...outcome(s) });
+      gameNo++; s = fresh();
+    }
   }
   return ball;
 }

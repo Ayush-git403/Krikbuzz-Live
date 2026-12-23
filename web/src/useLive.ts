@@ -4,6 +4,7 @@ import { api } from './api';
 
 export type Message = { id: number; name: string; text: string };
 export type Summary = { gameNo: number; innings: number; summary: string; highlights: string[] };
+export type Result = { gameNo: number; winner: 'Lions' | 'Hawks' | 'Tie'; margin: string; lions: string; hawks: string };
 export type Rank = { userId: number; name: string; points: number; rank: number };
 
 export function useLive() {
@@ -17,7 +18,14 @@ export function useLive() {
   const [chat, setChat] = useState<Message[]>([]);
   const [ranks, setRanks] = useState<Rank[]>([]);
   const [summaries, setSummaries] = useState<Summary[]>([]);
+  const [result, setResult] = useState<Result | null>(null);
   const [status, setStatus] = useState('Connecting…');
+
+  useEffect(() => {
+    if (!result) return;
+    const timer = setTimeout(() => setResult(null), 9000);
+    return () => clearTimeout(timer);
+  }, [result]);
 
   useEffect(() => {
     let ws: WebSocket, timer: number, stopped = false, last: number | null = null;
@@ -44,6 +52,7 @@ export function useLive() {
             setBalls(old => [...old.filter(b => b.gameNo === m.gameNo && b.seq !== m.seq), m]);
           } else if (m.type === 'chat') addChat([m.message]);
           else if (m.type === 'summary') setSummaries(old => [...old.filter(s => s.gameNo !== m.summary.gameNo || s.innings !== m.summary.innings), m.summary]);
+          else if (m.type === 'result') setResult(m);
           else if (m.type === 'leaderboard') setRanks(m.leaderboard);
         };
         ws.onclose = retry;
@@ -58,5 +67,5 @@ export function useLive() {
     return () => { stopped = true; clearTimeout(timer); ws?.close(); };
   }, []);
 
-  return { balls, chat, ranks, summaries, status };
+  return { balls, chat, ranks, summaries, status, result, dismiss: () => setResult(null) };
 }
