@@ -9,8 +9,24 @@ const TABS = ['Feed', 'Predict', 'Chat', 'Ask', 'Ranks'] as const;
 
 export default function App() {
   const [user, setUser] = useState(() => JSON.parse(localStorage.getItem('user') ?? 'null'));
-  if (!user) return <Auth onDone={setUser} />;
-  return <Match />;
+  const [authOpen, setAuthOpen] = useState(false);
+  const logout = () => { localStorage.removeItem('token'); localStorage.removeItem('user'); setUser(null); };
+  return (
+    <>
+      {authOpen && <Auth onDone={u => { setUser(u); setAuthOpen(false); }} onCancel={() => setAuthOpen(false)} />}
+      {/* stays mounted while the login screen is open, so the live feed and the chosen tab are kept */}
+      <div hidden={authOpen}><Match user={user} onLogin={() => setAuthOpen(true)} onLogout={logout} /></div>
+    </>
+  );
+}
+
+function LoginPrompt({ why, onLogin }: { why: string; onLogin: () => void }) {
+  return (
+    <div className="stack">
+      <p>Log in or sign up to {why}. You can keep watching the match without an account.</p>
+      <button onClick={onLogin}>Log in or sign up</button>
+    </div>
+  );
 }
 
 function Celebration({ result, onClose }: { result: Result; onClose: () => void }) {
@@ -46,7 +62,7 @@ function useAction() {
   return { busy, note, run };
 }
 
-function Auth({ onDone }: { onDone: (u: object) => void }) {
+function Auth({ onDone, onCancel }: { onDone: (u: object) => void; onCancel: () => void }) {
   const [signup, setSignup] = useState(false);
   const { busy, note, run } = useAction();
   function submit(e: FormEvent<HTMLFormElement>) {
@@ -70,11 +86,12 @@ function Auth({ onDone }: { onDone: (u: object) => void }) {
         <p role="alert">{note}</p>
       </form>
       <button className="link" onClick={() => setSignup(!signup)}>{signup ? 'I have an account' : 'Create an account'}</button>
+      <button className="link" onClick={onCancel}>Continue as guest</button>
     </main>
   );
 }
 
-function Match() {
+function Match({ user, onLogin, onLogout }: { user: object | null; onLogin: () => void; onLogout: () => void }) {
   const { balls, chat, ranks, summaries, status, result, dismiss } = useLive();
   const [tab, setTab] = useState<typeof TABS[number]>('Feed');
   const card = scorecard(balls);
@@ -86,7 +103,7 @@ function Match() {
       <header aria-live="polite">
         <div className="row">
           <small><span className={status === 'Live' ? 'dot on' : 'dot'} />Lions vs Hawks · {status}</small>
-          <button className="link" onClick={() => { localStorage.clear(); location.reload(); }}>Log out</button>
+          {user ? <button className="link" onClick={onLogout}>Log out</button> : <button className="link" onClick={onLogin}>Log in</button>}
         </div>
         {now ? <h1>{now.innings === 1 ? 'Lions' : 'Hawks'} {now.runs}/{now.wickets} <span>({now.overs})</span></h1> : <h1>Waiting for play…</h1>}
         {now && <small>Run rate {now.runRate}{card.length > 1 && ` · Target ${card[0].runs + 1}`}</small>}
@@ -100,13 +117,13 @@ function Match() {
       </div>
       <main>
         {tab === 'Feed' && <Feed balls={balls} summaries={summaries.filter(s => s.gameNo === balls.at(-1)?.gameNo)} />}
-        {tab === 'Predict' && <Predict balls={balls} />}
+        {tab === 'Predict' && (user ? <Predict balls={balls} /> : <LoginPrompt why="make predictions" onLogin={onLogin} />)}
         {tab === 'Chat' && <>
           {!chat.length && <p>No messages yet. Say something!</p>}
           <ul>{chat.map(m => <li key={m.id}><b>{m.name}</b> {m.text}</li>)}</ul>
-          <Send label="Message" path="chat" field="text" />
+          {user ? <Send label="Message" path="chat" field="text" /> : <LoginPrompt why="join the chat" onLogin={onLogin} />}
         </>}
-        {tab === 'Ask' && <Send label="Ask the match" path="ask" field="question" />}
+        {tab === 'Ask' && (user ? <Send label="Ask the match" path="ask" field="question" /> : <LoginPrompt why="ask the match" onLogin={onLogin} />)}
         {tab === 'Ranks' && (ranks.length
           ? <ol>{ranks.map(r => <li key={r.userId}>{r.rank}. {r.name} <b>{r.points}</b></li>)}</ol>
           : <p>No points yet. Make a prediction.</p>)}

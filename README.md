@@ -9,7 +9,7 @@ A real-time cricket match centre with AI. Fans watch a live demo match ball by b
 
 A simulated match, Lions vs Hawks (20 overs each), runs forever on the server with one ball every 2.5 seconds. When a game ends, a result is announced and a new game starts, with ball numbers (`seq`) continuing to increase. Every ball is saved, then pushed to all connected fans.
 
-A fan signs up, then uses five tabs:
+Anyone can watch the match, read the chat and see the leaderboard without an account. Logging in or signing up is needed to predict, send chat messages and ask questions. The app has five tabs:
 
 | Tab | What it does |
 |---|---|
@@ -57,6 +57,8 @@ Extras: winner celebration with fireworks, a self-healing simulator, and a 50-cl
 | `WS /ws?matchId=demo&since=<seq>` | Messages: `ball` (with `seq` and `commentary`), `leaderboard`, `chat`, `summary`, `result`. Without `since`, only live balls are sent. |
 
 ## Architecture
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the diagrams, data model and trade-offs.
 
 ```mermaid
 flowchart LR
@@ -111,7 +113,14 @@ For development: `npm run dev` in the root and `npm run dev` inside `web`.
 | `GROQ_API_KEY` | LLM key (optional `GROQ_MODEL`) |
 | `PORT` | Defaults to 3000 |
 
-The admin credentials for the deployed app are shared in the submission form.
+## Test logins
+
+| Role | Login |
+|---|---|
+| Fan | Sign up with any email, or use `fan@demo.krikbuzz.test` / `DemoFan#2026` (create it on the signup screen if it does not exist) |
+| Admin | `judge-admin@krikbuzz.test` / `Judge-Admin-2026!` |
+
+These are throwaway demo accounts for judging only. The admin can only call `POST /api/matches/:id/simulate`, which plays one extra ball.
 
 ## Tests
 
@@ -135,3 +144,12 @@ Hosted on Railway with a Neon Postgres database. `npm run build` builds the web 
 4. **In-memory rate limits** are per process.
 
 Plan: run several hub instances behind Redis pub/sub, with one dedicated simulator; cache recent balls and the scorecard in Redis; move the rate limits to Redis; and use a queue for LLM calls. Today the app must run as a single instance.
+
+## AI usage log
+
+**While building (Claude, an AI chat assistant from Anthropic):**
+- Used to discuss the architecture and the requirements, and to draft most of the TypeScript and React code, the tests and this documentation.
+- I ran, tested and debugged everything, deployed it, and fixed problems as they appeared, for example the simulator sequence conflict and the header overlap.
+- I also used it to choose hosting when Render's free hours ran out, and moved the deployment to Railway.
+
+**Inside the product (Groq, `openai/gpt-oss-20b`):** commentary lines, classifying Ask questions, chat moderation and innings summaries. Each use is guarded by code, as described in ARCHITECTURE.md.
